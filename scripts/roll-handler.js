@@ -1,0 +1,122 @@
+export let RollHandler = null;
+
+const ITEM_ACTION_TYPES = ["weapon", "spell", "feature", "monsterFeature", "object"];
+
+Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
+  /**
+   * Extends Token Action HUD Core's RollHandler class and handles action
+   * events triggered when an action is clicked.
+   */
+  RollHandler = class RollHandler extends coreModule.api.RollHandler {
+    /**
+     * Handle action click
+     * Called by Token Action HUD Core when an action is left or right-clicked
+     * @override
+     * @param {object} event        The event
+     * @param {string} encodedValue The encoded value
+     */
+    async handleActionClick(event, encodedValue) {
+      const [actionType, actionId] = encodedValue.split(this.delimiter ?? "|");
+
+      if (!this.actor) {
+        // No single actor: try each controlled token's actor
+        for (const token of coreModule.api.Utils.getControlledTokens?.() ?? []) {
+          const actor = token.actor;
+          if (actor) await this.#handle(actor, token, actionType, actionId, event);
+        }
+        return;
+      }
+
+      await this.#handle(this.actor, this.token, actionType, actionId, event);
+    }
+
+    /**
+     * Dispatch a single actor's action
+     */
+    async #handle(actor, token, actionType, actionId, event) {
+      // Determine roll options from key modifiers (advantage / disadvantage)
+      const rollOptions = this.#getRollOptions(event);
+
+      switch (actionType) {
+        case "abilityCheck":
+          return actor.rollAbilityCheckToChat?.(actionId, rollOptions);
+
+        case "savingThrow":
+          return actor.rollSavingThrowToChat?.(actionId, rollOptions);
+
+        case "skill":
+          return actor.rollSkillCheckToChat?.(actionId, rollOptions);
+
+        case "condition":
+          return this.#toggleCondition(actor, actionId);
+
+        case "utility":
+          return this.#handleUtility(actor, actionId, rollOptions);
+
+        default:
+          if (ITEM_ACTION_TYPES.includes(actionType)) {
+            return this.#handleItem(actor, actionId);
+          }
+      }
+    }
+
+    /**
+     * Build roll options from keyboard modifiers.
+     * Ctrl/Meta -> advantage, Shift/Alt -> disadvantage, none -> normal.
+     */
+    #getRollOptions(event) {
+      const options = {};
+      if (event?.ctrlKey || event?.metaKey) {
+        options.rollMode = CONFIG.NIMBLE?.ROLL_MODE?.ADVANTAGE ?? 1;
+      } else if (event?.shiftKey || event?.altKey) {
+        options.rollMode = CONFIG.NIMBLE?.ROLL_MODE?.DISADVANTAGE ?? -1;
+      }
+      return options;
+    }
+
+    /**
+     * Handle an item action: right-click opens the sheet, left-click activates.
+     */
+    async #handleItem(actor, itemId) {
+      const item = actor.items.get(itemId);
+      if (!item) return;
+
+      if (this.isRenderItem()) {
+        return this.renderItem(actor, itemId);
+      }
+
+      if (typeof actor.activateItem === "function") {
+        return actor.activateItem(itemId, { fastForward: true });
+      }
+      if (typeof item.activate === "function") {
+        return item.activate({ fastForward: true });
+      }
+      return item.sheet?.render(true);
+    }
+
+    /**
+     * Toggle a status effect / condition on the actor.
+     */
+    async #toggleCondition(actor, conditionId) {
+      if (typeof actor.toggleStatusEffect !== "function") return;
+      const active = actor.statuses?.has(conditionId);
+      await actor.toggleStatusEffect(conditionId, { active: !active });
+    }
+
+    /**
+     * Handle utility actions.
+     */
+    async #handleUtility(actor, actionId, rollOptions) {
+      switch (actionId) {
+        case "initiative":
+          if (typeof actor.rollInitiativeToChat === "function") {
+            return actor.rollInitiativeToChat(rollOptions);
+          }
+          return actor.rollInitiative?.({ createCombatants: true });
+
+        case "hitDice":
+          return actor.rollHitDice?.();
+      }
+    }
+  };
+});

@@ -1,0 +1,35 @@
+/* Token Action HUD Nimble — styles */
+
+/* Highlight active (applied) conditions */
+#token-action-hud .tah-action-button.toggle.active {
+  box-shadow: 0 0 6px 1px var(--tah-highlight, #ff6400) inset;
+  border-color: var(--tah-highlight, #ff6400);
+}
+
+/* Dim unequipped weapons so they read as available-but-inactive */
+#token-action-hud .tah-action-button.toggle:not(.active) {
+  opacity: 0.85;
+}
+
+/* Rich item tooltips */
+.tah-tooltip.nimble-tah-tooltip {
+  max-width: 420px;
+  text-align: left;
+}
+.nimble-tah-tooltip .nimble-tah-title {
+  margin: 0 0 2px;
+  font-weight: bold;
+  border-bottom: 1px solid var(--color-border-light-tertiary, rgba(255, 255, 255, 0.2));
+  padding-bottom: 2px;
+}
+.nimble-tah-tooltip .nimble-tah-subtitle {
+  margin: 0 0 4px;
+  font-style: italic;
+  opacity: 0.85;
+}
+.nimble-tah-tooltip .nimble-tah-description {
+  font-weight: normal;
+}
+.nimble-tah-tooltip .nimble-tah-description p:first-child {
+  margin-top: 0;
+}

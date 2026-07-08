@@ -1,0 +1,32 @@
+{
+  "tokenActionHud": {
+    "nimble": {
+      "checks": "Tests",
+      "combat": "Combat",
+      "spells": "Sorts",
+      "inventory": "Inventaire",
+      "conditions": "États",
+      "abilities": "Caractéristiques",
+      "savingThrows": "Jets de sauvegarde",
+      "skills": "Compétences",
+      "weapons": "Armes",
+      "features": "Aptitudes",
+      "monsterFeatures": "Aptitudes de monstre",
+      "consumables": "Consommables",
+      "initiative": "Initiative",
+      "hitDice": "Lancer les dés de vie",
+      "cantrip": "Sortilège",
+      "tierShort": "N{tier}",
+      "settings": {
+        "showUnequippedItems": {
+          "name": "Afficher les objets non équipés",
+          "hint": "Lorsque désactivé, seules les armes équipées sont affichées dans le HUD."
+        },
+        "showSavingThrows": {
+          "name": "Afficher les jets de sauvegarde",
+          "hint": "Affiche le groupe des jets de sauvegarde dans le HUD."
+        }
+      }
+    }
+  }
+}

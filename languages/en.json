@@ -1,0 +1,32 @@
+{
+  "tokenActionHud": {
+    "nimble": {
+      "checks": "Checks",
+      "combat": "Combat",
+      "spells": "Spells",
+      "inventory": "Inventory",
+      "conditions": "Conditions",
+      "abilities": "Abilities",
+      "savingThrows": "Saving Throws",
+      "skills": "Skills",
+      "weapons": "Weapons",
+      "features": "Features",
+      "monsterFeatures": "Monster Features",
+      "consumables": "Consumables",
+      "initiative": "Initiative",
+      "hitDice": "Roll Hit Dice",
+      "cantrip": "Cantrip",
+      "tierShort": "T{tier}",
+      "settings": {
+        "showUnequippedItems": {
+          "name": "Show Unequipped Items",
+          "hint": "When disabled, only equipped weapons are shown in the HUD."
+        },
+        "showSavingThrows": {
+          "name": "Show Saving Throws",
+          "hint": "Display the Saving Throws group in the HUD."
+        }
+      }
+    }
+  }
+}

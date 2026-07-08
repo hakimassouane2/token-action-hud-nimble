@@ -1,0 +1,59 @@
+{
+  "id": "token-action-hud-nimble",
+  "title": "Token Action HUD Nimble",
+  "description": "Token Action HUD system module for the Nimble RPG system.",
+  "authors": [
+    {
+      "name": "Genkishi"
+    }
+  ],
+  "url": "https://github.com/",
+  "flags": {},
+  "version": "1.0.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "13"
+  },
+  "esmodules": ["./scripts/init.js"],
+  "scripts": [],
+  "styles": ["./styles/token-action-hud-nimble.css"],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "languages/en.json"
+    },
+    {
+      "lang": "fr",
+      "name": "Français",
+      "path": "languages/fr.json"
+    }
+  ],
+  "packs": [],
+  "relationships": {
+    "systems": [
+      {
+        "id": "nimble",
+        "type": "system",
+        "compatibility": {
+          "minimum": "0.8.0",
+          "verified": "0.8.7"
+        }
+      }
+    ],
+    "requires": [
+      {
+        "id": "token-action-hud-core",
+        "type": "module",
+        "compatibility": {
+          "minimum": "2.0.0",
+          "verified": "2.1.1"
+        }
+      }
+    ]
+  },
+  "socket": false,
+  "protected": false,
+  "coreTranslation": false,
+  "library": false
+}

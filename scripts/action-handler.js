@@ -1,0 +1,445 @@
+import { ABILITIES, SAVING_THROWS, SKILLS } from "./constants.js";
+
+export let ActionHandler = null;
+
+Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
+  /**
+   * Extends Token Action HUD Core's ActionHandler class and builds
+   * system-specific actions for the HUD.
+   */
+  ActionHandler = class ActionHandler extends coreModule.api.ActionHandler {
+    /**
+     * Build system actions
+     * Called by Token Action HUD Core
+     * @override
+     * @param {array} groupIds
+     */
+    async buildSystemActions(groupIds) {
+      if (!this.actor) return;
+
+      this.actorType = this.actor.type;
+      this.system = this.actor.system ?? {};
+
+      // Sorted item collection (sortItemsByName returns a Map; we want item objects)
+      this.items = [
+        ...coreModule.api.Utils.sortItemsByName(this.actor.items).values(),
+      ];
+
+      // Settings (read from this module's namespace)
+      this.showUnequippedItems = this.#getSetting("showUnequippedItems", true);
+      this.showSavingThrows = this.#getSetting("showSavingThrows", true);
+
+      this.#buildAbilities();
+      this.#buildSavingThrows();
+      this.#buildSkills();
+      this.#buildWeapons();
+      this.#buildFeatures();
+      this.#buildMonsterFeatures();
+      this.#buildSpells();
+      this.#buildInventory();
+      this.#buildConsumables();
+      this.#buildConditions();
+      this.#buildCombat();
+    }
+
+    /**
+     * Safely read a module setting with a fallback default
+     */
+    #getSetting(key, fallback) {
+      try {
+        return game.settings.get("token-action-hud-nimble", key);
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    /**
+     * Format a numeric modifier with an explicit sign
+     */
+    #formatMod(mod) {
+      if (typeof mod !== "number" || Number.isNaN(mod)) return "";
+      return mod >= 0 ? `+${mod}` : `${mod}`;
+    }
+
+    /**
+     * Ability checks
+     */
+    #buildAbilities() {
+      const abilities = this.system.abilities;
+      if (!abilities) return;
+
+      const actions = Object.values(ABILITIES)
+        .filter((ability) => abilities[ability.id])
+        .map((ability) => {
+          const mod = abilities[ability.id]?.mod;
+          const info = this.#formatMod(mod);
+          return {
+            id: `abilityCheck_${ability.id}`,
+            name: coreModule.api.Utils.i18n(ability.name),
+            encodedValue: ["abilityCheck", ability.id].join(this.delimiter),
+            info1: info ? { text: info } : undefined,
+          };
+        });
+
+      this.addActions(actions, { id: "abilities", type: "system" });
+    }
+
+    /**
+     * Saving throws
+     */
+    #buildSavingThrows() {
+      if (!this.showSavingThrows) return;
+      const saves = this.system.savingThrows;
+      if (!saves) return;
+
+      const actions = Object.values(SAVING_THROWS)
+        .filter((save) => saves[save.id])
+        .map((save) => {
+          const mod = saves[save.id]?.mod;
+          const info = this.#formatMod(mod);
+          return {
+            id: `savingThrow_${save.id}`,
+            name: coreModule.api.Utils.i18n(save.name),
+            encodedValue: ["savingThrow", save.id].join(this.delimiter),
+            info1: info ? { text: info } : undefined,
+          };
+        });
+
+      this.addActions(actions, { id: "savingThrows", type: "system" });
+    }
+
+    /**
+     * Skill checks (characters only)
+     */
+    #buildSkills() {
+      const skills = this.system.skills;
+      if (!skills) return;
+
+      const actions = Object.values(SKILLS)
+        .filter((skill) => skills[skill.id])
+        .map((skill) => {
+          const mod = skills[skill.id]?.mod;
+          const info = this.#formatMod(mod);
+          return {
+            id: `skill_${skill.id}`,
+            name: coreModule.api.Utils.i18n(skill.name),
+            encodedValue: ["skill", skill.id].join(this.delimiter),
+            info1: info ? { text: info } : undefined,
+          };
+        });
+
+      this.addActions(actions, { id: "skills", type: "system" });
+    }
+
+    /**
+     * Collect object items by objectType, honoring the equipped filter
+     */
+    #collectObjects(objectType) {
+      const items = [];
+      for (const item of this.items) {
+        if (item.type !== "object") continue;
+        if (item.system?.objectType !== objectType) continue;
+        items.push(item);
+      }
+      return items;
+    }
+
+    /**
+     * Build an action for an activatable item
+     */
+    #itemAction(item, actionType) {
+      return {
+        id: item.id,
+        name: item.name,
+        img: coreModule.api.Utils.getImage(item),
+        encodedValue: [actionType, item.id].join(this.delimiter),
+        tooltip: this.#getTooltip(item),
+      };
+    }
+
+    /**
+     * Extract the description HTML for an item, whatever its schema shape.
+     */
+    #getDescription(item) {
+      const desc = item.system?.description;
+      if (!desc) return "";
+      if (typeof desc === "string") return desc;
+      // Spell: baseEffect / higherLevelEffect / upcastEffect
+      if (item.type === "spell") {
+        return [desc.baseEffect, desc.higherLevelEffect, desc.upcastEffect]
+          .filter((s) => s && s.trim())
+          .join("<hr>");
+      }
+      // Object: public description
+      return desc.public ?? "";
+    }
+
+    /**
+     * Build a short subtitle line describing an item (type/school/properties).
+     */
+    #getSubtitle(item) {
+      const sys = item.system ?? {};
+      const parts = [];
+      switch (item.type) {
+        case "spell": {
+          const tier = sys.tier ?? 0;
+          parts.push(
+            tier > 0
+              ? game.i18n.format?.("tokenActionHud.nimble.tierShort", { tier }) ||
+                  `T${tier}`
+              : coreModule.api.Utils.i18n("tokenActionHud.nimble.cantrip")
+          );
+          if (sys.school) {
+            const s = coreModule.api.Utils.i18n(
+              `NIMBLE.spells.schools.${sys.school}`
+            );
+            parts.push(s.startsWith("NIMBLE.") ? sys.school : s);
+          }
+          break;
+        }
+        case "object": {
+          const objType = sys.objectType;
+          if (objType) {
+            const s = coreModule.api.Utils.i18n(
+              `NIMBLE.objectTypes.${objType}`
+            );
+            parts.push(s.startsWith("NIMBLE.") ? objType : s);
+          }
+          const props = sys.properties?.selected;
+          if (Array.isArray(props) && props.length) parts.push(props.join(", "));
+          break;
+        }
+        case "monsterFeature": {
+          const subtype = sys.subtype;
+          if (subtype) {
+            const s = coreModule.api.Utils.i18n(
+              `NIMBLE.monsterFeatureSubtypes.${subtype}`
+            );
+            parts.push(s.startsWith("NIMBLE.") ? subtype : s);
+          }
+          break;
+        }
+        case "feature": {
+          if (sys.featureType) {
+            const s = coreModule.api.Utils.i18n(
+              `NIMBLE.featureTypes.${sys.featureType}`
+            );
+            parts.push(s.startsWith("NIMBLE.") ? sys.featureType : s);
+          }
+          break;
+        }
+      }
+      return parts.filter(Boolean).join(" · ");
+    }
+
+    /**
+     * Compose a rich HTML tooltip (title + subtitle + description) for an item.
+     * Returns "" when there is nothing useful to show (core then falls back to
+     * the action name).
+     */
+    #getTooltip(item) {
+      const description = (this.#getDescription(item) ?? "").trim();
+      const subtitle = this.#getSubtitle(item);
+      if (!description && !subtitle) return "";
+
+      const html = [
+        `<h4 class="nimble-tah-title">${item.name}</h4>`,
+        subtitle ? `<p class="nimble-tah-subtitle">${subtitle}</p>` : "",
+        description
+          ? `<div class="nimble-tah-description">${description}</div>`
+          : "",
+      ].join("");
+
+      return { content: html, class: "nimble-tah-tooltip" };
+    }
+
+    /**
+     * Weapons (object items with objectType "weapon")
+     */
+    #buildWeapons() {
+      let weapons = this.#collectObjects("weapon");
+      if (!this.showUnequippedItems) {
+        weapons = weapons.filter((item) => item.system?.equipped);
+      }
+      if (weapons.length === 0) return;
+
+      const actions = weapons.map((item) => {
+        const action = this.#itemAction(item, "weapon");
+        if (!item.system?.equipped) action.cssClass = "toggle";
+        return action;
+      });
+
+      this.addActions(actions, { id: "weapons", type: "system" });
+    }
+
+    /**
+     * Features (class/ancestry/background/boon features)
+     */
+    #buildFeatures() {
+      const features = [];
+      for (const item of this.items) {
+        if (item.type !== "feature") continue;
+        features.push(item);
+      }
+      if (features.length === 0) return;
+
+      const actions = features.map((item) => this.#itemAction(item, "feature"));
+      this.addActions(actions, { id: "features", type: "system" });
+    }
+
+    /**
+     * Monster features (attacks, actions, reactions for monster actors)
+     */
+    #buildMonsterFeatures() {
+      const features = [];
+      for (const item of this.items) {
+        if (item.type !== "monsterFeature") continue;
+        features.push(item);
+      }
+      if (features.length === 0) return;
+
+      const actions = features.map((item) => {
+        const action = this.#itemAction(item, "monsterFeature");
+        const subtype = item.system?.subtype;
+        if (subtype) {
+          const label = coreModule.api.Utils.i18n(
+            `NIMBLE.monsterFeatureSubtypes.${subtype}`
+          );
+          if (label && !label.startsWith("NIMBLE.")) {
+            action.info1 = { text: label };
+          }
+        }
+        return action;
+      });
+
+      this.addActions(actions, { id: "monsterFeatures", type: "system" });
+    }
+
+    /**
+     * Spells
+     */
+    #buildSpells() {
+      const spells = [];
+      for (const item of this.items) {
+        if (item.type !== "spell") continue;
+        spells.push(item);
+      }
+      if (spells.length === 0) return;
+
+      const actions = spells.map((item) => {
+        const action = this.#itemAction(item, "spell");
+        const tier = item.system?.tier ?? 0;
+        action.info1 = {
+          text:
+            tier > 0
+              ? game.i18n.format?.("tokenActionHud.nimble.tierShort", {
+                  tier,
+                }) || `T${tier}`
+              : coreModule.api.Utils.i18n("tokenActionHud.nimble.cantrip"),
+        };
+        return action;
+      });
+
+      this.addActions(actions, { id: "spells", type: "system" });
+    }
+
+    /**
+     * Inventory (object items that are not weapons or consumables)
+     */
+    #buildInventory() {
+      const items = [];
+      for (const item of this.items) {
+        if (item.type !== "object") continue;
+        const objectType = item.system?.objectType;
+        if (objectType === "weapon" || objectType === "consumable") continue;
+        items.push(item);
+      }
+      if (items.length === 0) return;
+
+      const actions = items.map((item) => {
+        const action = this.#itemAction(item, "object");
+        const qty = item.system?.quantity;
+        if (typeof qty === "number" && qty !== 1) {
+          action.info1 = { text: `×${qty}` };
+        }
+        return action;
+      });
+
+      this.addActions(actions, { id: "inventory", type: "system" });
+    }
+
+    /**
+     * Consumables (object items with objectType "consumable")
+     */
+    #buildConsumables() {
+      const items = this.#collectObjects("consumable");
+      if (items.length === 0) return;
+
+      const actions = items.map((item) => {
+        const action = this.#itemAction(item, "object");
+        const qty = item.system?.quantity;
+        if (typeof qty === "number") {
+          action.info1 = { text: `×${qty}` };
+        }
+        return action;
+      });
+
+      this.addActions(actions, { id: "consumables", type: "system" });
+    }
+
+    /**
+     * Conditions / status effects (toggleable)
+     */
+    #buildConditions() {
+      const statusEffects = CONFIG.statusEffects ?? [];
+      if (statusEffects.length === 0) return;
+
+      const activeStatuses = this.actor.statuses ?? new Set();
+
+      const actions = [];
+      for (const effect of statusEffects) {
+        const id = effect.id;
+        if (!id) continue;
+        // Skip overlay-only / death markers handled elsewhere if desired
+        const name = coreModule.api.Utils.i18n(
+          effect.name || effect.label || id
+        );
+        const isActive = activeStatuses.has(id);
+        actions.push({
+          id: `condition_${id}`,
+          name,
+          img: coreModule.api.Utils.getImage(effect),
+          cssClass: isActive ? "toggle active" : "toggle",
+          encodedValue: ["condition", id].join(this.delimiter),
+        });
+      }
+
+      if (actions.length === 0) return;
+      actions.sort((a, b) => a.name.localeCompare(b.name));
+      this.addActions(actions, { id: "conditions", type: "system" });
+    }
+
+    /**
+     * Combat utility actions (initiative, hit dice)
+     */
+    #buildCombat() {
+      const actions = [];
+
+      actions.push({
+        id: "utility_initiative",
+        name: coreModule.api.Utils.i18n("tokenActionHud.nimble.initiative"),
+        encodedValue: ["utility", "initiative"].join(this.delimiter),
+      });
+
+      if (this.system.attributes?.hitDice || this.actorType === "character") {
+        actions.push({
+          id: "utility_hitDice",
+          name: coreModule.api.Utils.i18n("tokenActionHud.nimble.hitDice"),
+          encodedValue: ["utility", "hitDice"].join(this.delimiter),
+        });
+      }
+
+      this.addActions(actions, { id: "combat", type: "system" });
+    }
+  };
+});
