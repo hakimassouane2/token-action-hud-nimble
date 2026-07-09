@@ -1,5 +1,58 @@
 import { ABILITIES, SAVING_THROWS, SKILLS } from "./constants.js";
 
+/**
+ * Nimble heroic actions & reactions (characters only).
+ * `id`/`kind` map to game.nimble.macros.activateHeroicActionMacro(id, kind).
+ * "move" and "assess" open the sheet to pick a skill / confirm movement;
+ * the reactions resolve through chat as on the character sheet.
+ */
+const HEROIC_ACTIONS = [
+  {
+    id: "move",
+    kind: "action",
+    name: "tokenActionHud.nimble.heroic.move",
+    desc: "tokenActionHud.nimble.heroic.desc.move",
+    img: "icons/skills/movement/figure-running-gray.webp",
+  },
+  {
+    id: "assess",
+    kind: "action",
+    name: "tokenActionHud.nimble.heroic.assess",
+    desc: "tokenActionHud.nimble.heroic.desc.assess",
+    img: "icons/creatures/eyes/human-single-blue.webp",
+  },
+];
+const HEROIC_REACTIONS = [
+  {
+    id: "defend",
+    kind: "reaction",
+    name: "tokenActionHud.nimble.heroic.defend",
+    desc: "tokenActionHud.nimble.heroic.desc.defend",
+    img: "icons/magic/defensive/shield-barrier-deflect-teal.webp",
+  },
+  {
+    id: "interpose",
+    kind: "reaction",
+    name: "tokenActionHud.nimble.heroic.interpose",
+    desc: "tokenActionHud.nimble.heroic.desc.interpose",
+    img: "icons/skills/movement/arrow-upward-yellow.webp",
+  },
+  {
+    id: "opportunity",
+    kind: "reaction",
+    name: "tokenActionHud.nimble.heroic.opportunity",
+    desc: "tokenActionHud.nimble.heroic.desc.opportunity",
+    img: "icons/skills/melee/unarmed-punch-fist.webp",
+  },
+  {
+    id: "help",
+    kind: "reaction",
+    name: "tokenActionHud.nimble.heroic.help",
+    desc: "tokenActionHud.nimble.heroic.desc.help",
+    img: "icons/skills/social/diplomacy-handshake.webp",
+  },
+];
+
 export let ActionHandler = null;
 
 Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
@@ -40,6 +93,7 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       this.#buildConsumables();
       this.#buildConditions();
       this.#buildCombat();
+      this.#buildUtility();
     }
 
     /**
@@ -440,33 +494,119 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     }
 
     /**
-     * Combat utility actions.
-     * Initiative goes to the Utility tab; hit dice stay in the Combat tab.
+     * Build a rich tooltip for a heroic action (title + Action/Réaction badge
+     * + rules description), reusing the shared nimble-tah-tooltip styling.
+     */
+    #getHeroicTooltip(name, badge, descKey) {
+      const description = coreModule.api.Utils.i18n(descKey);
+      const html = [
+        `<h4 class="nimble-tah-title">${name}</h4>`,
+        `<p class="nimble-tah-subtitle">${badge}</p>`,
+        description
+          ? `<div class="nimble-tah-description">${description}</div>`
+          : "",
+      ].join("");
+      return { content: html, class: "nimble-tah-tooltip" };
+    }
+
+    /**
+     * Combat group: Nimble heroic actions & reactions (characters only).
+     * Left-click routes to game.nimble.macros.activateHeroicActionMacro, which
+     * mirrors the character sheet: "Déplacer"/"Évaluer" open the sheet to
+     * confirm movement / pick an associated skill check, and the reactions
+     * ("Défendre", "Interposer", "Attaque d'opportunité", "Aider") resolve
+     * through chat.
      */
     #buildCombat() {
-      this.addActions(
-        [
-          {
-            id: "utility_initiative",
-            name: coreModule.api.Utils.i18n("tokenActionHud.nimble.initiative"),
-            encodedValue: ["utility", "initiative"].join(this.delimiter),
-          },
-        ],
-        { id: "utility", type: "system" }
+      if (this.actorType !== "character") return;
+
+      const actionBadge = coreModule.api.Utils.i18n(
+        "tokenActionHud.nimble.heroic.actionBadge"
+      );
+      const reactionBadge = coreModule.api.Utils.i18n(
+        "tokenActionHud.nimble.heroic.reactionBadge"
       );
 
+      const toAction = (entry, badge) => {
+        const name = coreModule.api.Utils.i18n(entry.name);
+        return {
+          id: `heroic_${entry.kind}_${entry.id}`,
+          name,
+          img: entry.img,
+          encodedValue: ["heroic", entry.id, entry.kind].join(this.delimiter),
+          info1: { text: badge },
+          tooltip: this.#getHeroicTooltip(name, badge, entry.desc),
+        };
+      };
+
+      const actions = [
+        ...HEROIC_ACTIONS.map((e) => toAction(e, actionBadge)),
+        ...HEROIC_REACTIONS.map((e) => toAction(e, reactionBadge)),
+      ];
+
+      this.addActions(actions, { id: "combat", type: "system" });
+    }
+
+    /**
+     * Utility group: initiative, hit dice (characters) and token actions
+     * (toggle combat / visibility, formerly the "Jeton" subgroup).
+     */
+    #buildUtility() {
+      const actions = [
+        {
+          id: "utility_initiative",
+          name: coreModule.api.Utils.i18n("tokenActionHud.nimble.initiative"),
+          encodedValue: ["utility", "initiative"].join(this.delimiter),
+        },
+      ];
+
       if (this.system.attributes?.hitDice || this.actorType === "character") {
-        this.addActions(
-          [
-            {
-              id: "utility_hitDice",
-              name: coreModule.api.Utils.i18n("tokenActionHud.nimble.hitDice"),
-              encodedValue: ["utility", "hitDice"].join(this.delimiter),
-            },
-          ],
-          { id: "combat", type: "system" }
-        );
+        actions.push({
+          id: "utility_hitDice",
+          name: coreModule.api.Utils.i18n("tokenActionHud.nimble.hitDice"),
+          encodedValue: ["utility", "hitDice"].join(this.delimiter),
+        });
       }
+
+      this.addActions(actions, { id: "utility", type: "system" });
+      this.#buildTokenActions();
+    }
+
+    /**
+     * Token actions moved out of the former "Jeton" subgroup into Utility:
+     * toggle combat state (everyone) and toggle visibility (GM only). Labels
+     * reflect the current token state, matching Token Action HUD Core.
+     */
+    #buildTokenActions() {
+      const token = this.token;
+      if (!token) return;
+
+      const actions = [
+        {
+          id: "token_toggleCombat",
+          name: coreModule.api.Utils.i18n(
+            token.inCombat
+              ? "tokenActionHud.removeFromCombat"
+              : "tokenActionHud.addToCombat"
+          ),
+          encodedValue: ["utility", "toggleCombat"].join(this.delimiter),
+        },
+      ];
+
+      if (game.user?.isGM) {
+        const hidden = token.document?.hidden;
+        actions.push({
+          id: "token_toggleVisibility",
+          name: coreModule.api.Utils.i18n(
+            hidden
+              ? "tokenActionHud.makeVisible"
+              : "tokenActionHud.makeInvisible"
+          ),
+          encodedValue: ["utility", "toggleVisibility"].join(this.delimiter),
+        });
+      }
+
+      this.addActions(actions, { id: "utility", type: "system" });
     }
   };
 });

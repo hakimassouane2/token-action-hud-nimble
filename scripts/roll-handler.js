@@ -16,13 +16,22 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
      * @param {string} encodedValue The encoded value
      */
     async handleActionClick(event, encodedValue) {
-      const [actionType, actionId] = encodedValue.split(this.delimiter ?? "|");
+      const [actionType, actionId, actionSubType] = encodedValue.split(
+        this.delimiter ?? "|"
+      );
+
+      // Heroic actions/reactions resolve through the system, which picks the
+      // actor from the current speaker — dispatch once regardless of actor.
+      if (actionType === "heroic") {
+        return this.#handleHeroic(actionId, actionSubType);
+      }
 
       if (!this.actor) {
         // No single actor: try each controlled token's actor
         for (const token of coreModule.api.Utils.getControlledTokens?.() ?? []) {
           const actor = token.actor;
-          if (actor) await this.#handle(actor, token, actionType, actionId, event);
+          if (actor)
+            await this.#handle(actor, token, actionType, actionId, event);
         }
         return;
       }
@@ -51,7 +60,7 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
           return this.#toggleCondition(actor, actionId);
 
         case "utility":
-          return this.#handleUtility(actor, actionId, rollOptions);
+          return this.#handleUtility(actor, token, actionId, rollOptions);
 
         default:
           if (ITEM_ACTION_TYPES.includes(actionType)) {
@@ -123,7 +132,7 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     /**
      * Handle utility actions.
      */
-    async #handleUtility(actor, actionId, rollOptions) {
+    async #handleUtility(actor, token, actionId, rollOptions) {
       switch (actionId) {
         case "initiative":
           if (typeof actor.rollInitiativeToChat === "function") {
@@ -133,7 +142,51 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
 
         case "hitDice":
           return actor.rollHitDice?.();
+
+        case "toggleCombat":
+          return this.#toggleCombat(token);
+
+        case "toggleVisibility":
+          return this.#toggleVisibility(token);
       }
+    }
+
+    /**
+     * Toggle the token's combat state (add to / remove from the tracker).
+     */
+    async #toggleCombat(token) {
+      const doc =
+        token?.document ??
+        coreModule.api.Utils.getFirstControlledToken?.()?.document;
+      return doc?.toggleCombatant?.();
+    }
+
+    /**
+     * Toggle the token's visibility (GM only).
+     */
+    async #toggleVisibility(token) {
+      if (!game.user?.isGM) return;
+      const doc =
+        token?.document ??
+        coreModule.api.Utils.getFirstControlledToken?.()?.document;
+      if (!doc) return;
+      return doc.update({ hidden: !doc.hidden });
+    }
+
+    /**
+     * Trigger a Nimble heroic action/reaction via the system macro API.
+     * The system resolves the acting character from the current speaker and
+     * handles dialogs, skill selection and chat output.
+     */
+    async #handleHeroic(actionId, actionSubType) {
+      const macro = game.nimble?.macros?.activateHeroicActionMacro;
+      if (typeof macro !== "function") {
+        ui.notifications?.warn(
+          "Nimble: API des actions héroïques introuvable."
+        );
+        return;
+      }
+      return macro(actionId, actionSubType ?? "action");
     }
   };
 });

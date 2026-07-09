@@ -20,6 +20,24 @@
       "hitDice": "Lancer les dés de vie",
       "cantrip": "Sortilège",
       "tierShort": "N{tier}",
+      "heroic": {
+        "actionBadge": "Action",
+        "reactionBadge": "Réaction",
+        "move": "Déplacer",
+        "assess": "Évaluer",
+        "defend": "Défendre",
+        "interpose": "Interposer",
+        "opportunity": "Attaque d'opportunité",
+        "help": "Aider",
+        "desc": {
+          "move": "Déplacez-vous jusqu'à votre vitesse (généralement 6 espaces). Vous pouvez répartir votre déplacement autour d'autres actions et vous déplacer plusieurs fois par tour. Le terrain difficile réduit votre vitesse de moitié.",
+          "assess": "Effectuez un test de compétence DD 12 pour : poser une question (le MJ répond honnêtement), créer une ouverture (+1 au Dé Principal contre la cible) ou anticiper le danger (−1 aux Dés Principaux contre vous). Vous ne pouvez pas réutiliser la même compétence dans une même rencontre !",
+          "defend": "Réduit les dégâts d'une seule attaque de la valeur de votre armure. Certains dégâts (comme les dégâts psychiques ou certains effets de zone) peuvent ne pas être évitables, à la discrétion du MJ.",
+          "interpose": "Quand une créature à moins de 2 espaces s'apprête à être touchée, poussez-la et devenez la nouvelle cible. Vous entrez dans son espace et la déplacez vers un espace adjacent de votre choix.",
+          "opportunity": "Faites une attaque de mêlée avec désavantage contre un ennemi adjacent alors qu'il s'éloigne volontairement. Seuls les héros peuvent faire des attaques d'opportunité — pas les monstres.",
+          "help": "Accordez à un allié un avantage sur un jet si vous pouvez expliquer comment vous l'aidez. Le MJ peut demander un test de compétence ou l'accorder automatiquement. Limité à une seule Aide par jet."
+        }
+      },
       "settings": {
         "showUnequippedItems": {
           "name": "Afficher les objets non équipés",

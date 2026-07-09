@@ -65,10 +65,7 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
         nestId: "utility",
         id: "utility",
         name: coreModule.api.Utils.i18n("tokenActionHud.utility"),
-        groups: [
-          { ...groups.utility, nestId: "utility_utility" },
-          { ...groups.token, nestId: "utility_token" },
-        ],
+        groups: [{ ...groups.utility, nestId: "utility_utility" }],
       },
     ],
     groups: groupsArray,

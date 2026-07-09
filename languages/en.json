@@ -20,6 +20,24 @@
       "hitDice": "Roll Hit Dice",
       "cantrip": "Cantrip",
       "tierShort": "T{tier}",
+      "heroic": {
+        "actionBadge": "Action",
+        "reactionBadge": "Reaction",
+        "move": "Move",
+        "assess": "Assess",
+        "defend": "Defend",
+        "interpose": "Interpose",
+        "opportunity": "Opportunity Attack",
+        "help": "Help",
+        "desc": {
+          "move": "Move up to your speed (usually 6 spaces). You can split movement around other actions and Move multiple times per turn. Difficult terrain halves speed.",
+          "assess": "Make a DC 12 skill check to: Ask a Question (GM answers honestly), Create an Opening (+1 to Primary Die vs target), or Anticipate Danger (-1 to Primary Dice against you). Can't reuse the same skill in an encounter!",
+          "defend": "Reduce damage from any single attack by your Armor value. Some damage (like psychic or certain area effects) may not be avoidable at the GM's discretion.",
+          "interpose": "When a creature within 2 spaces would be hit, push them aside and become the new target. You enter their space and move them to an adjacent space of your choice.",
+          "opportunity": "Make a melee attack with disadvantage against an adjacent enemy as it willingly moves away. Only heroes can make opportunity attacks - monsters cannot.",
+          "help": "Grant an ally advantage on a roll if you can explain how you'd help. The GM may call for a skill check or grant it automatically. Limited to one Help per roll."
+        }
+      },
       "settings": {
         "showUnequippedItems": {
           "name": "Show Unequipped Items",
