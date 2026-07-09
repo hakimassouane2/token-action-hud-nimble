@@ -55,7 +55,7 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
 
         default:
           if (ITEM_ACTION_TYPES.includes(actionType)) {
-            return this.#handleItem(actor, actionId);
+            return this.#handleItem(actor, actionId, event);
           }
       }
     }
@@ -76,8 +76,15 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
 
     /**
      * Handle an item action: right-click opens the sheet, left-click activates.
+     *
+     * Activation options depend on the actor type:
+     * - Characters (players): the Nimble activation dialog (advantage /
+     *   disadvantage picker) is shown by default. Holding Shift fast-forwards
+     *   the base attack without the dialog.
+     * - Monsters (npc / minion / soloMonster): the roll is fast-forwarded and
+     *   hidden (whispered to GMs) by default. Holding Alt makes it public.
      */
-    async #handleItem(actor, itemId) {
+    async #handleItem(actor, itemId, event) {
       const item = actor.items.get(itemId);
       if (!item) return;
 
@@ -85,11 +92,21 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
         return this.renderItem(actor, itemId);
       }
 
+      const options = {};
+      if (actor.type === "character") {
+        // Shift skips the dialog and rolls the base attack directly.
+        if (event?.shiftKey) options.fastForward = true;
+      } else {
+        // Monster attacks: fast-forward and hide the roll unless Alt is held.
+        options.fastForward = true;
+        options.rollHidden = !event?.altKey;
+      }
+
       if (typeof actor.activateItem === "function") {
-        return actor.activateItem(itemId, { fastForward: true });
+        return actor.activateItem(itemId, options);
       }
       if (typeof item.activate === "function") {
-        return item.activate({ fastForward: true });
+        return item.activate(options);
       }
       return item.sheet?.render(true);
     }

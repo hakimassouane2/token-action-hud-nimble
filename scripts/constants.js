@@ -58,7 +58,17 @@ export const GROUP = {
   },
   monsterFeatures: {
     id: "monsterFeatures",
-    name: "tokenActionHud.nimble.monsterFeatures",
+    name: "tokenActionHud.nimble.monsterActions",
+    type: "system",
+  },
+  monsterPassive: {
+    id: "monsterPassive",
+    name: "tokenActionHud.nimble.monsterPassive",
+    type: "system",
+  },
+  monsterLegendary: {
+    id: "monsterLegendary",
+    name: "tokenActionHud.nimble.monsterLegendary",
     type: "system",
   },
 

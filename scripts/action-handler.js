@@ -288,20 +288,38 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     }
 
     /**
-     * Monster features (attacks, actions, reactions for monster actors)
+     * Monster features, split by subtype into dedicated groups:
+     * - "action"                -> Actions      (monsterFeatures group)
+     * - "feature"               -> Passif       (monsterPassive group)
+     * - "bloodied" / "lastStand" -> Aptitudes légendaires (monsterLegendary)
+     * - "attackSequence"        -> hidden (not displayed)
      */
     #buildMonsterFeatures() {
-      const features = [];
+      // Map each subtype to its target group. Subtypes absent from this map
+      // (e.g. "attackSequence") are intentionally hidden.
+      const SUBTYPE_GROUP = {
+        action: "monsterFeatures",
+        feature: "monsterPassive",
+        bloodied: "monsterLegendary",
+        lastStand: "monsterLegendary",
+      };
+      const LEGENDARY = new Set(["bloodied", "lastStand"]);
+
+      const buckets = new Map();
       for (const item of this.items) {
         if (item.type !== "monsterFeature") continue;
-        features.push(item);
+        const groupId = SUBTYPE_GROUP[item.system?.subtype];
+        if (!groupId) continue;
+        if (!buckets.has(groupId)) buckets.set(groupId, []);
+        buckets.get(groupId).push(item);
       }
-      if (features.length === 0) return;
 
-      const actions = features.map((item) => {
+      const toAction = (item) => {
         const action = this.#itemAction(item, "monsterFeature");
         const subtype = item.system?.subtype;
-        if (subtype) {
+        // Only badge legendary items, where distinguishing bloodied vs last
+        // stand is useful; the group name already conveys the rest.
+        if (LEGENDARY.has(subtype)) {
           const label = coreModule.api.Utils.i18n(
             `NIMBLE.monsterFeatureSubtypes.${subtype}`
           );
@@ -310,9 +328,11 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
           }
         }
         return action;
-      });
+      };
 
-      this.addActions(actions, { id: "monsterFeatures", type: "system" });
+      for (const [groupId, items] of buckets) {
+        this.addActions(items.map(toAction), { id: groupId, type: "system" });
+      }
     }
 
     /**
@@ -420,26 +440,33 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     }
 
     /**
-     * Combat utility actions (initiative, hit dice)
+     * Combat utility actions.
+     * Initiative goes to the Utility tab; hit dice stay in the Combat tab.
      */
     #buildCombat() {
-      const actions = [];
-
-      actions.push({
-        id: "utility_initiative",
-        name: coreModule.api.Utils.i18n("tokenActionHud.nimble.initiative"),
-        encodedValue: ["utility", "initiative"].join(this.delimiter),
-      });
+      this.addActions(
+        [
+          {
+            id: "utility_initiative",
+            name: coreModule.api.Utils.i18n("tokenActionHud.nimble.initiative"),
+            encodedValue: ["utility", "initiative"].join(this.delimiter),
+          },
+        ],
+        { id: "utility", type: "system" }
+      );
 
       if (this.system.attributes?.hitDice || this.actorType === "character") {
-        actions.push({
-          id: "utility_hitDice",
-          name: coreModule.api.Utils.i18n("tokenActionHud.nimble.hitDice"),
-          encodedValue: ["utility", "hitDice"].join(this.delimiter),
-        });
+        this.addActions(
+          [
+            {
+              id: "utility_hitDice",
+              name: coreModule.api.Utils.i18n("tokenActionHud.nimble.hitDice"),
+              encodedValue: ["utility", "hitDice"].join(this.delimiter),
+            },
+          ],
+          { id: "combat", type: "system" }
+        );
       }
-
-      this.addActions(actions, { id: "combat", type: "system" });
     }
   };
 });
