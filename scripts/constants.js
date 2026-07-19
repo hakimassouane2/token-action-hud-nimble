@@ -72,12 +72,8 @@ export const GROUP = {
     type: "system",
   },
 
-  // Magic
-  spells: {
-    id: "spells",
-    name: "tokenActionHud.nimble.spells",
-    type: "system",
-  },
+  // Magic: the spell groups are derived at runtime (cantrips / utility /
+  // tier 1..9), so no static group is declared here.
 
   // Inventory
   inventory: {

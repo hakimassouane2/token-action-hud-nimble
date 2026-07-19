@@ -44,7 +44,9 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
         nestId: "spells",
         id: "spells",
         name: coreModule.api.Utils.i18n("tokenActionHud.nimble.spells"),
-        groups: [{ ...groups.spells, nestId: "spells_spells" }],
+        // Subgroups (cantrips / utility / tiers) are added at runtime by the
+        // action handler, so only the spells actually owned show up.
+        groups: [],
       },
       {
         nestId: "inventory",

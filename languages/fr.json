@@ -18,8 +18,11 @@
       "consumables": "Consommables",
       "initiative": "Initiative",
       "hitDice": "Lancer les dés de vie",
-      "cantrip": "Sortilège",
-      "tierShort": "N{tier}",
+      "cantrip": "Tour de magie",
+      "tierShort": "R{tier}",
+      "spellCantrips": "Tour de magie",
+      "spellUtility": "Utilitaire",
+      "spellTier": "Rang {tier}",
       "heroic": {
         "actionBadge": "Action",
         "reactionBadge": "Réaction",

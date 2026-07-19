@@ -20,6 +20,9 @@
       "hitDice": "Roll Hit Dice",
       "cantrip": "Cantrip",
       "tierShort": "T{tier}",
+      "spellCantrips": "Cantrips",
+      "spellUtility": "Utility",
+      "spellTier": "Tier {tier}",
       "heroic": {
         "actionBadge": "Action",
         "reactionBadge": "Reaction",

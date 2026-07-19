@@ -237,6 +237,11 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       switch (item.type) {
         case "spell": {
           const tier = sys.tier ?? 0;
+          if (this.#isUtilitySpell(item)) {
+            parts.push(
+              coreModule.api.Utils.i18n("tokenActionHud.nimble.spellUtility")
+            );
+          }
           parts.push(
             tier > 0
               ? game.i18n.format?.("tokenActionHud.nimble.tierShort", { tier }) ||
@@ -390,31 +395,90 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     }
 
     /**
-     * Spells
+     * Spells, split into subgroups of the "spells" tab:
+     * Cantrips -> Utility -> Tier 1..9.
+     *
+     * "Utility" is a spell property (system.properties.selected contains
+     * "utilitySpell"), not a tier: as on the character sheet, every utility
+     * spell lands in that single group whatever its tier.
      */
     #buildSpells() {
-      const spells = [];
+      const CANTRIP_SORT = -2;
+      const UTILITY_SORT = -1;
+
+      // sort key -> { id, name, items }
+      const buckets = new Map();
+      const bucketFor = (sort, id, name) => {
+        if (!buckets.has(sort)) buckets.set(sort, { id, name, items: [] });
+        return buckets.get(sort);
+      };
+
       for (const item of this.items) {
         if (item.type !== "spell") continue;
-        spells.push(item);
-      }
-      if (spells.length === 0) return;
-
-      const actions = spells.map((item) => {
-        const action = this.#itemAction(item, "spell");
         const tier = item.system?.tier ?? 0;
-        action.info1 = {
-          text:
-            tier > 0
-              ? game.i18n.format?.("tokenActionHud.nimble.tierShort", {
-                  tier,
-                }) || `T${tier}`
-              : coreModule.api.Utils.i18n("tokenActionHud.nimble.cantrip"),
-        };
-        return action;
-      });
 
-      this.addActions(actions, { id: "spells", type: "system" });
+        if (this.#isUtilitySpell(item)) {
+          bucketFor(
+            UTILITY_SORT,
+            "spellsUtility",
+            coreModule.api.Utils.i18n("tokenActionHud.nimble.spellUtility")
+          ).items.push(item);
+        } else if (tier > 0) {
+          bucketFor(
+            tier,
+            `spellsTier${tier}`,
+            game.i18n.format?.("tokenActionHud.nimble.spellTier", { tier }) ||
+              `Tier ${tier}`
+          ).items.push(item);
+        } else {
+          bucketFor(
+            CANTRIP_SORT,
+            "spellsCantrips",
+            coreModule.api.Utils.i18n("tokenActionHud.nimble.spellCantrips")
+          ).items.push(item);
+        }
+      }
+
+      if (buckets.size === 0) return;
+
+      // Target the "spells" tab itself: the tier groups become its list groups.
+      // `level: 1` is required because getGroups() matches nestId by prefix —
+      // without it the derived groups would match on the next build and end up
+      // nested inside each other.
+      const parentGroupData = { nestId: "spells", level: 1 };
+      const sortedKeys = [...buckets.keys()].sort((a, b) => a - b);
+
+      for (const key of sortedKeys) {
+        const { id, name, items } = buckets.get(key);
+        const groupData = { id, name, type: "system-derived" };
+        this.addGroup(groupData, parentGroupData, true);
+
+        const actions = items.map((item) => {
+          const action = this.#itemAction(item, "spell");
+          // The group name already conveys the tier, except for utility
+          // spells, which are grouped out of their own tier.
+          const tier = item.system?.tier ?? 0;
+          if (this.#isUtilitySpell(item) && tier > 0) {
+            action.info1 = {
+              text:
+                game.i18n.format?.("tokenActionHud.nimble.tierShort", {
+                  tier,
+                }) || `T${tier}`,
+            };
+          }
+          return action;
+        });
+
+        this.addActions(actions, groupData);
+      }
+    }
+
+    /**
+     * Whether a spell carries the "utilitySpell" property
+     */
+    #isUtilitySpell(item) {
+      const props = item.system?.properties?.selected;
+      return Array.isArray(props) && props.includes("utilitySpell");
     }
 
     /**
