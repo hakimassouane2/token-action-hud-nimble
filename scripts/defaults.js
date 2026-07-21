@@ -67,7 +67,10 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
         nestId: "utility",
         id: "utility",
         name: coreModule.api.Utils.i18n("tokenActionHud.utility"),
-        groups: [{ ...groups.utility, nestId: "utility_utility" }],
+        // Subgroups (Combat / Jeton / Inventaire / Autre) are added at runtime
+        // by the action handler, so they appear regardless of a user's saved
+        // layout and only when they actually contain something.
+        groups: [],
       },
     ],
     groups: groupsArray,

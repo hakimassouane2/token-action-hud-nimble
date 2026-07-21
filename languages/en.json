@@ -17,7 +17,16 @@
       "monsterLegendary": "Legendary Features",
       "consumables": "Consumables",
       "initiative": "Initiative",
-      "hitDice": "Roll Hit Dice",
+      "utilityCombat": "Combat",
+      "utilityToken": "Token",
+      "utilityRest": "Rest",
+      "fieldRest": "Field Rest",
+      "safeRest": "Safe Rest",
+      "qol": {
+        "convert": "Convert Currency",
+        "earnSpend": "Earn / Spend",
+        "send": "Send to Character"
+      },
       "cantrip": "Cantrip",
       "tierShort": "T{tier}",
       "spellCantrips": "Cantrips",

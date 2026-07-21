@@ -140,14 +140,26 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
           }
           return actor.rollInitiative?.({ createCombatants: true });
 
-        case "hitDice":
-          return actor.rollHitDice?.();
+        case "fieldRest":
+          return actor.triggerRest?.({ restType: "field" });
+
+        case "safeRest":
+          return actor.triggerRest?.({ restType: "safe" });
 
         case "toggleCombat":
           return this.#toggleCombat(token);
 
         case "toggleVisibility":
           return this.#toggleVisibility(token);
+
+        case "currencyConvert":
+          return game.modules.get("nimble-qol")?.api?.openConverter?.(actor);
+
+        case "currencyEarnSpend":
+          return game.modules.get("nimble-qol")?.api?.openPurse?.(actor);
+
+        case "currencySend":
+          return game.modules.get("nimble-qol")?.api?.openShare?.(actor);
       }
     }
 

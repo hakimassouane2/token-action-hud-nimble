@@ -612,65 +612,151 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     }
 
     /**
-     * Utility group: initiative, hit dice (characters) and token actions
-     * (toggle combat / visibility, formerly the "Jeton" subgroup).
+     * Utility tab, organised into runtime-derived subgroups so each item lands
+     * under a self-explanatory heading instead of one flat list:
+     *   - Combat    : initiative + join/leave the encounter
+     *   - Jeton     : visibility toggle (GM only)
+     *   - Inventaire: the nimble-qol currency windows
+     *   - Repos     : field rest / safe rest (kept last, characters only)
+     *
+     * Subgroups are added via addGroup (like the spells tab) rather than
+     * declared statically in defaults.js: derived groups are appended to the
+     * tab at build time, so they appear even for users whose saved HUD layout
+     * predates this change (a static group would need a layout reset to show).
+     * Every action carries a Foundry core `icons/svg/*` image, matching the
+     * icon treatment of the other sections (weapons, heroic actions…).
      */
     #buildUtility() {
-      const actions = [
+      const i18n = (key) => coreModule.api.Utils.i18n(key);
+      const parent = { nestId: "utility", level: 1 };
+      const token = this.token;
+
+      // Append a subgroup under the utility tab, skipping it when it is empty
+      // (e.g. no token controlled, or nimble-qol inactive).
+      const addSubgroup = (id, name, actions) => {
+        if (actions.length === 0) return;
+        const groupData = { id, name, type: "system-derived" };
+        this.addGroup(groupData, parent, true);
+        this.addActions(actions, groupData);
+      };
+
+      /* --- Combat: initiative + join/leave the encounter ------------------ */
+      const combat = [
         {
           id: "utility_initiative",
-          name: coreModule.api.Utils.i18n("tokenActionHud.nimble.initiative"),
+          name: i18n("tokenActionHud.nimble.initiative"),
+          img: "icons/sundries/gaming/dice-runed-brown.webp",
           encodedValue: ["utility", "initiative"].join(this.delimiter),
         },
       ];
-
-      if (this.system.attributes?.hitDice || this.actorType === "character") {
-        actions.push({
-          id: "utility_hitDice",
-          name: coreModule.api.Utils.i18n("tokenActionHud.nimble.hitDice"),
-          encodedValue: ["utility", "hitDice"].join(this.delimiter),
-        });
-      }
-
-      this.addActions(actions, { id: "utility", type: "system" });
-      this.#buildTokenActions();
-    }
-
-    /**
-     * Token actions moved out of the former "Jeton" subgroup into Utility:
-     * toggle combat state (everyone) and toggle visibility (GM only). Labels
-     * reflect the current token state, matching Token Action HUD Core.
-     */
-    #buildTokenActions() {
-      const token = this.token;
-      if (!token) return;
-
-      const actions = [
-        {
+      if (token) {
+        combat.push({
           id: "token_toggleCombat",
-          name: coreModule.api.Utils.i18n(
+          name: i18n(
             token.inCombat
               ? "tokenActionHud.removeFromCombat"
               : "tokenActionHud.addToCombat"
           ),
+          img: token.inCombat
+            ? "icons/skills/movement/figure-running-gray.webp"
+            : "icons/skills/melee/hand-grip-sword-orange.webp",
           encodedValue: ["utility", "toggleCombat"].join(this.delimiter),
-        },
-      ];
+        });
+      }
+      addSubgroup("utilityCombat", i18n("tokenActionHud.nimble.utilityCombat"), combat);
 
-      if (game.user?.isGM) {
+      /* --- Jeton: visibility toggle (GM only) ----------------------------- */
+      const tokenActions = [];
+      if (token && game.user?.isGM) {
         const hidden = token.document?.hidden;
-        actions.push({
+        tokenActions.push({
           id: "token_toggleVisibility",
-          name: coreModule.api.Utils.i18n(
-            hidden
-              ? "tokenActionHud.makeVisible"
-              : "tokenActionHud.makeInvisible"
+          name: i18n(
+            hidden ? "tokenActionHud.makeVisible" : "tokenActionHud.makeInvisible"
           ),
+          // Reflect the resulting state: reveal a hidden token, or hide a visible one.
+          img: hidden
+            ? "icons/creatures/eyes/human-single-blue.webp"
+            : "modules/plutonium/media/icon/spell/phb-see-invisibility.webp",
           encodedValue: ["utility", "toggleVisibility"].join(this.delimiter),
         });
       }
+      addSubgroup("utilityToken", i18n("tokenActionHud.nimble.utilityToken"), tokenActions);
 
-      this.addActions(actions, { id: "utility", type: "system" });
+      /* --- Inventaire: nimble-qol currency windows ------------------------ */
+      addSubgroup(
+        "utilityInventory",
+        i18n("tokenActionHud.nimble.inventory"),
+        this.#currencyActions()
+      );
+
+      /* --- Repos: field rest / safe rest (characters only, kept last) ----- */
+      const rest = [];
+      if (this.actorType === "character") {
+        rest.push(
+          {
+            id: "utility_fieldRest",
+            name: i18n("tokenActionHud.nimble.fieldRest"),
+            img: "icons/environment/settlement/tent.webp",
+            encodedValue: ["utility", "fieldRest"].join(this.delimiter),
+          },
+          {
+            id: "utility_safeRest",
+            name: i18n("tokenActionHud.nimble.safeRest"),
+            img: "icons/environment/settlement/house-farmland.webp",
+            encodedValue: ["utility", "safeRest"].join(this.delimiter),
+          }
+        );
+      }
+      addSubgroup("utilityRest", i18n("tokenActionHud.nimble.utilityRest"), rest);
+    }
+
+    /**
+     * Nimble QOL currency actions (characters only): open the very same
+     * converter / earn-spend / transfer windows as the character sheet, so a
+     * player can reach them from the HUD without opening the sheet and diving
+     * into the inventory tab.
+     *
+     * These require the companion "nimble-qol" module (whose ready hook exposes
+     * the API on `game.modules.get("nimble-qol").api`) and mirror the exact
+     * conditions under which that module shows its own sheet buttons: owned
+     * player characters, merchants excluded, each gated on the matching
+     * visibility setting so toggling a feature off hides it in both places.
+     *
+     * @returns {Array<object>} HUD actions (possibly empty).
+     */
+    #currencyActions() {
+      if (this.actorType !== "character" || !this.actor?.isOwner) return [];
+
+      const qol = game.modules.get("nimble-qol");
+      if (!qol?.active || !qol.api) return [];
+
+      // Merchants have their own shop flow; exclude them as the sheet buttons do.
+      if (this.actor.getFlag("nimble-qol", "isMerchant")) return [];
+
+      // A missing setting defaults to visible, matching the module's own default.
+      const qolSetting = (key) => {
+        try {
+          return game.settings.get("nimble-qol", key);
+        } catch (e) {
+          return true;
+        }
+      };
+
+      const entries = [
+        { setting: "showCurrencyButton", id: "currency_convert", action: "currencyConvert", name: "tokenActionHud.nimble.qol.convert", img: "icons/containers/bags/coinpouch-gold-red.webp" },
+        { setting: "showGrantButton", id: "currency_earnSpend", action: "currencyEarnSpend", name: "tokenActionHud.nimble.qol.earnSpend", img: "modules/pf2e-abomination-vaults/assets/journal-images/icons/treasure/coin-pouch.webp" },
+        { setting: "showShareButton", id: "currency_send", action: "currencySend", name: "tokenActionHud.nimble.qol.send", img: "modules/plutonium/media/icon/spell/xge-life-transference.webp" },
+      ];
+
+      return entries
+        .filter((entry) => qolSetting(entry.setting))
+        .map((entry) => ({
+          id: entry.id,
+          name: coreModule.api.Utils.i18n(entry.name),
+          img: entry.img,
+          encodedValue: ["utility", entry.action].join(this.delimiter),
+        }));
     }
   };
 });

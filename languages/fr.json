@@ -17,7 +17,16 @@
       "monsterLegendary": "Aptitudes légendaires",
       "consumables": "Consommables",
       "initiative": "Initiative",
-      "hitDice": "Lancer les dés de vie",
+      "utilityCombat": "Combat",
+      "utilityToken": "Jeton",
+      "utilityRest": "Repos",
+      "fieldRest": "Repos de terrain",
+      "safeRest": "Repos sûr",
+      "qol": {
+        "convert": "Convertir la monnaie",
+        "earnSpend": "Gagner / Dépenser",
+        "send": "Envoyer à un personnage"
+      },
       "cantrip": "Tour de magie",
       "tierShort": "R{tier}",
       "spellCantrips": "Tour de magie",
