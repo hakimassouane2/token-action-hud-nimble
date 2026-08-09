@@ -82,6 +82,10 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       this.showUnequippedItems = this.#getSetting("showUnequippedItems", true);
       this.showSavingThrows = this.#getSetting("showSavingThrows", true);
 
+      // enrichHTML is async, tooltips are built synchronously: resolve every
+      // description up front and let #getTooltip read the cache.
+      await this.#enrichDescriptions();
+
       this.#buildAbilities();
       this.#buildSavingThrows();
       this.#buildSkills();
@@ -229,6 +233,47 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     }
 
     /**
+     * Enrich every item description once per build.
+     *
+     * Descriptions may contain content links, inline rolls and, on monsters,
+     * the scaling references of nimble-monster-builder (@dc, @level,
+     * @strongDamage...). Those are resolved by enrichers at display time only,
+     * so raw HTML shows the token itself. `relativeTo` gives the enricher the
+     * owning item (hence the actor), and `rollData` carries the resolved
+     * references the system injects into getRollData().
+     */
+    async #enrichDescriptions() {
+      this.enrichedDescriptions = new Map();
+
+      const rollData = this.actor.getRollData?.() ?? {};
+      const enrichHTML =
+        foundry.applications.ux?.TextEditor?.implementation?.enrichHTML;
+      if (typeof enrichHTML !== "function") return;
+
+      await Promise.all(
+        this.items.map(async (item) => {
+          const raw = (this.#getDescription(item) ?? "").trim();
+          if (!raw) return;
+          try {
+            const html = await enrichHTML(raw, {
+              secrets: false,
+              rollData,
+              relativeTo: item,
+            });
+            this.enrichedDescriptions.set(item.id, html);
+          } catch (e) {
+            // A broken description must not take the whole HUD down; the raw
+            // text stays available as a fallback in #getTooltip.
+            console.error(
+              `token-action-hud-nimble | enrichissement de « ${item.name} » échoué`,
+              e
+            );
+          }
+        })
+      );
+    }
+
+    /**
      * Build a short subtitle line describing an item (type/school/properties).
      */
     #getSubtitle(item) {
@@ -297,7 +342,11 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
      * the action name).
      */
     #getTooltip(item) {
-      const description = (this.#getDescription(item) ?? "").trim();
+      const description = (
+        this.enrichedDescriptions?.get(item.id) ??
+        this.#getDescription(item) ??
+        ""
+      ).trim();
       const subtitle = this.#getSubtitle(item);
       if (!description && !subtitle) return "";
 
