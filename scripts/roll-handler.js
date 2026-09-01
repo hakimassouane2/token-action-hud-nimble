@@ -1,3 +1,10 @@
+import {
+  adjustChargePool,
+  createChargeAdjustmentCard,
+  getChargePools,
+  openChargesDialog,
+} from "./charges.js";
+
 export let RollHandler = null;
 
 const ITEM_ACTION_TYPES = ["weapon", "spell", "feature", "monsterFeature", "object"];
@@ -47,9 +54,6 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       const rollOptions = this.#getRollOptions(event);
 
       switch (actionType) {
-        case "abilityCheck":
-          return actor.rollAbilityCheckToChat?.(actionId, rollOptions);
-
         case "savingThrow":
           return actor.rollSavingThrowToChat?.(actionId, rollOptions);
 
@@ -58,6 +62,9 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
 
         case "condition":
           return this.#toggleCondition(actor, actionId);
+
+        case "charges":
+          return this.#handleCharges(actor, actionId, event);
 
         case "utility":
           return this.#handleUtility(actor, token, actionId, rollOptions);
@@ -127,6 +134,38 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       if (typeof actor.toggleStatusEffect !== "function") return;
       const active = actor.statuses?.has(conditionId);
       await actor.toggleStatusEffect(conditionId, { active: !active });
+    }
+
+    /**
+     * Handle a charge pool action.
+     *
+     * Left click adds a charge, right click removes one, any modifier opens the
+     * charge configuration popup (set an exact value, fill, empty, save).
+     * Every actual change is announced in chat with the system's own charge
+     * card, exactly as the sheet does. Reaching the max (or zero) changes
+     * nothing and stays silent: the counter on the button already says so.
+     */
+    async #handleCharges(actor, poolId, event) {
+      const pool = getChargePools(actor).find((entry) => entry.id === poolId);
+      if (!pool) return;
+
+      const hasModifier =
+        event?.shiftKey || event?.ctrlKey || event?.metaKey || event?.altKey;
+      if (hasModifier) {
+        return openChargesDialog(actor, pool.sourceItemId, pool.id);
+      }
+
+      const change = await adjustChargePool(
+        actor,
+        poolId,
+        "delta",
+        this.isRightClick ? -1 : 1
+      );
+      if (!change || change.newValue === change.previousValue) return;
+
+      return createChargeAdjustmentCard(actor, change.pool.sourceItemName, [
+        change,
+      ]);
     }
 
     /**

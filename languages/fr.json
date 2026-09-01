@@ -6,7 +6,6 @@
       "spells": "Sorts",
       "inventory": "Inventaire",
       "conditions": "États",
-      "abilities": "Caractéristiques",
       "savingThrows": "Jets de sauvegarde",
       "skills": "Compétences",
       "weapons": "Armes",
@@ -17,6 +16,10 @@
       "monsterLegendary": "Aptitudes légendaires",
       "consumables": "Consommables",
       "initiative": "Initiative",
+      "utilityCharges": "Charges",
+      "charges": {
+        "hint": "Clic gauche : +1 charge. Clic droit : -1 charge. Maj+clic : configurer les charges."
+      },
       "utilityCombat": "Combat",
       "utilityToken": "Jeton",
       "utilityRest": "Repos",

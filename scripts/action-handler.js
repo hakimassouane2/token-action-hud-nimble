@@ -1,4 +1,5 @@
-import { ABILITIES, SAVING_THROWS, SKILLS } from "./constants.js";
+import { SAVING_THROWS, SKILLS } from "./constants.js";
+import { getChargePools, getPoolBadge } from "./charges.js";
 
 /**
  * Nimble heroic actions & reactions (characters only).
@@ -86,7 +87,6 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       // description up front and let #getTooltip read the cache.
       await this.#enrichDescriptions();
 
-      this.#buildAbilities();
       this.#buildSavingThrows();
       this.#buildSkills();
       this.#buildWeapons();
@@ -117,29 +117,6 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     #formatMod(mod) {
       if (typeof mod !== "number" || Number.isNaN(mod)) return "";
       return mod >= 0 ? `+${mod}` : `${mod}`;
-    }
-
-    /**
-     * Ability checks
-     */
-    #buildAbilities() {
-      const abilities = this.system.abilities;
-      if (!abilities) return;
-
-      const actions = Object.values(ABILITIES)
-        .filter((ability) => abilities[ability.id])
-        .map((ability) => {
-          const mod = abilities[ability.id]?.mod;
-          const info = this.#formatMod(mod);
-          return {
-            id: `abilityCheck_${ability.id}`,
-            name: coreModule.api.Utils.i18n(ability.name),
-            encodedValue: ["abilityCheck", ability.id].join(this.delimiter),
-            info1: info ? { text: info } : undefined,
-          };
-        });
-
-      this.addActions(actions, { id: "abilities", type: "system" });
     }
 
     /**
@@ -341,7 +318,7 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
      * Returns "" when there is nothing useful to show (core then falls back to
      * the action name).
      */
-    #getTooltip(item) {
+    #getTooltip(item, badge) {
       const description = (
         this.enrichedDescriptions?.get(item.id) ??
         this.#getDescription(item) ??
@@ -351,7 +328,10 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       if (!description && !subtitle) return "";
 
       const html = [
-        `<h4 class="nimble-tah-title">${item.name}</h4>`,
+        // A badge (a charge counter, say) rides at the right of the title line.
+        badge
+          ? `<header class="nimble-tah-title-row"><h4 class="nimble-tah-title">${item.name}</h4>${badge}</header>`
+          : `<h4 class="nimble-tah-title">${item.name}</h4>`,
         subtitle ? `<p class="nimble-tah-subtitle">${subtitle}</p>` : "",
         description
           ? `<div class="nimble-tah-description">${description}</div>`
@@ -663,6 +643,7 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
     /**
      * Utility tab, organised into runtime-derived subgroups so each item lands
      * under a self-explanatory heading instead of one flat list:
+     *   - Charges   : the actor's rechargeable pools
      *   - Combat    : initiative + join/leave the encounter
      *   - Jeton     : visibility toggle (GM only)
      *   - Inventaire: the nimble-qol currency windows
@@ -688,6 +669,13 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
         this.addGroup(groupData, parent, true);
         this.addActions(actions, groupData);
       };
+
+      /* --- Charges: rechargeable pools, adjustable without the sheet ------ */
+      addSubgroup(
+        "utilityCharges",
+        i18n("tokenActionHud.nimble.utilityCharges"),
+        this.#chargeActions()
+      );
 
       /* --- Combat: initiative + join/leave the encounter ------------------ */
       const combat = [
@@ -758,6 +746,77 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
         );
       }
       addSubgroup("utilityRest", i18n("tokenActionHud.nimble.utilityRest"), rest);
+    }
+
+    /**
+     * Charge pool actions (characters only).
+     *
+     * Nimble stores every rechargeable pool (Ferveur, Dés de Combat…) in
+     * `flags.nimble.chargePools`, so the HUD can list them without opening the
+     * sheet. Left click adds a charge, right click removes one, Shift+click
+     * opens the charge configuration popup: the common case stays one click,
+     * the full editor is one modifier away.
+     *
+     * @returns {Array<object>} HUD actions (possibly empty).
+     */
+    #chargeActions() {
+      if (this.actorType !== "character" || !this.actor?.isOwner) return [];
+
+      const i18n = (key) => coreModule.api.Utils.i18n(key);
+      const pools = getChargePools(this.actor);
+      if (pools.length === 0) return [];
+
+      return pools.map((pool) => {
+        const item = this.actor.items.get(pool.sourceItemId);
+
+        // Same three-state colouring as the pills on the character sheet.
+        let state = "partial";
+        if (pool.current >= pool.max) state = "full";
+        else if (pool.current <= 0) state = "empty";
+
+        return {
+          id: `charges_${pool.id}`,
+          name: pool.label,
+          img: item ? coreModule.api.Utils.getImage(item) : undefined,
+          icon1: pool.icon ? `<i class="${pool.icon}"></i>` : undefined,
+          info1: {
+            text: `${pool.current}/${pool.max}`,
+            class: `tah-charges tah-charges--${state}`,
+          },
+          // Item tooltip with the charge counter, then the click hint.
+          tooltip: this.#chargeTooltip(
+            item,
+            pool,
+            i18n("tokenActionHud.nimble.charges.hint")
+          ),
+          encodedValue: ["charges", pool.id].join(this.delimiter),
+        };
+      });
+    }
+
+    /**
+     * The granting item's tooltip with the charge counter pinned at the right
+     * of its title line, then the HUD's click hint. An item with nothing to say
+     * (no subtitle, no description) leaves no title line to hang the counter
+     * on, so the pool leads with its own.
+     */
+    #chargeTooltip(item, pool, hint) {
+      const badge = getPoolBadge(pool);
+      const base = item ? this.#getTooltip(item, badge) : "";
+      const hintHtml = `<p class="tah-charge-tooltip__hint">${hint}</p>`;
+
+      if (base) {
+        return {
+          content: `${base.content}${hintHtml}`,
+          class: `${base.class} tah-charge-tooltip`,
+        };
+      }
+
+      const header = `<header class="nimble-tah-title-row"><h4 class="nimble-tah-title">${pool.label}</h4>${badge}</header>`;
+      return {
+        content: `${header}${hintHtml}`,
+        class: "nimble-tah-tooltip tah-charge-tooltip",
+      };
     }
 
     /**

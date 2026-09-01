@@ -17,7 +17,6 @@ export const REQUIRED_CORE_MODULE_VERSION = "2";
  * Action type identifiers (used in encodedValue)
  */
 export const ACTION_TYPE = {
-  abilityCheck: "abilityCheck",
   savingThrow: "savingThrow",
   skill: "skill",
   item: "item",
@@ -33,11 +32,6 @@ export const ACTION_TYPE = {
  */
 export const GROUP = {
   // Attributes / checks
-  abilities: {
-    id: "abilities",
-    name: "tokenActionHud.nimble.abilities",
-    type: "system",
-  },
   savingThrows: {
     id: "savingThrows",
     name: "tokenActionHud.nimble.savingThrows",
@@ -98,16 +92,6 @@ export const GROUP = {
   combat: { id: "combat", name: "tokenActionHud.nimble.combat", type: "system" },
   token: { id: "token", name: "tokenActionHud.token", type: "system" },
   utility: { id: "utility", name: "tokenActionHud.utility", type: "system" },
-};
-
-/**
- * Nimble ability scores (system.abilities.*) — only 4 abilities, no constitution
- */
-export const ABILITIES = {
-  strength: { id: "strength", name: "NIMBLE.abilityScores.strength" },
-  dexterity: { id: "dexterity", name: "NIMBLE.abilityScores.dexterity" },
-  intelligence: { id: "intelligence", name: "NIMBLE.abilityScores.intelligence" },
-  will: { id: "will", name: "NIMBLE.abilityScores.will" },
 };
 
 /**

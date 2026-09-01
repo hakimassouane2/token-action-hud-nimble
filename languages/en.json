@@ -6,7 +6,6 @@
       "spells": "Spells",
       "inventory": "Inventory",
       "conditions": "Conditions",
-      "abilities": "Abilities",
       "savingThrows": "Saving Throws",
       "skills": "Skills",
       "weapons": "Weapons",
@@ -17,6 +16,10 @@
       "monsterLegendary": "Legendary Features",
       "consumables": "Consumables",
       "initiative": "Initiative",
+      "utilityCharges": "Charges",
+      "charges": {
+        "hint": "Left click: +1 charge. Right click: -1 charge. Shift+click: configure charges."
+      },
       "utilityCombat": "Combat",
       "utilityToken": "Token",
       "utilityRest": "Rest",

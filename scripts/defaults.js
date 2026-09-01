@@ -22,7 +22,6 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
         id: "checks",
         name: coreModule.api.Utils.i18n("tokenActionHud.nimble.checks"),
         groups: [
-          { ...groups.abilities, nestId: "checks_abilities" },
           { ...groups.savingThrows, nestId: "checks_savingThrows" },
           { ...groups.skills, nestId: "checks_skills" },
         ],
