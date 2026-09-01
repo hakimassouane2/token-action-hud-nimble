@@ -69,7 +69,10 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
      * @param {array} groupIds
      */
     async buildSystemActions(groupIds) {
-      if (!this.actor) return;
+      // No single actor means several tokens are selected. Token Action HUD
+      // Core still fills this.tokens, so the HUD has something to offer: the
+      // attacks every selected monster shares, played as one group attack.
+      if (!this.actor) return this.#buildGroupAttacks();
 
       this.actorType = this.actor.type;
       this.system = this.actor.system ?? {};
@@ -98,6 +101,48 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       this.#buildConditions();
       this.#buildCombat();
       this.#buildUtility();
+    }
+
+    /**
+     * Actions offered when SEVERAL tokens are selected.
+     *
+     * A HUD that reads "Multiple" and shows nothing is the reason this exists.
+     * With seven bandits selected, the useful offer is not seven sheets, it is
+     * the one attack all seven can make, resolved into a single chat card.
+     *
+     * The matching and the rolling both live in nimble-qol, whose group attack
+     * owns that logic and the card it produces; without that module the HUD
+     * simply stays empty in multi-selection, exactly as it did before.
+     *
+     * Everything lands in the "monster features" group, whatever the item type
+     * behind it. In multi-selection the HUD is not describing one sheet any
+     * more, it is offering what the band can do, and splitting that across
+     * weapons / features / spells would scatter three entries over three tabs.
+     */
+    async #buildGroupAttacks() {
+      const tokens = this.tokens ?? [];
+      if (tokens.length < 2) return;
+
+      const api = game.modules.get("nimble-qol")?.api?.groupAttack;
+      if (typeof api?.actions !== "function") return;
+
+      const shared = api.actions(tokens);
+      if (shared.length === 0) return;
+
+      const tooltip = coreModule.api.Utils.i18n(
+        "tokenActionHud.nimble.groupAttackHint"
+      );
+
+      const actions = shared.map((entry) => ({
+        id: `groupAttack_${entry.key}`,
+        name: entry.name,
+        img: entry.img,
+        encodedValue: ["group", entry.name].join(this.delimiter),
+        info1: { text: `x${tokens.length}` },
+        tooltip,
+      }));
+
+      this.addActions(actions, { id: "monsterFeatures", type: "system" });
     }
 
     /**

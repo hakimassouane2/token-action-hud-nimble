@@ -11,6 +11,8 @@
       "weapons": "Armes",
       "features": "Aptitudes",
       "monsterFeatures": "Aptitudes de monstre",
+      "groupAttackHint": "Fait attaquer tous les monstres sélectionnés en même temps, et n'en publie qu'une seule carte.",
+      "groupAttackMissing": "L'attaque de groupe demande le module Nimble QOL.",
       "monsterActions": "Actions",
       "monsterPassive": "Passif",
       "monsterLegendary": "Aptitudes légendaires",

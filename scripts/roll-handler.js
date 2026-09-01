@@ -23,9 +23,16 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
      * @param {string} encodedValue The encoded value
      */
     async handleActionClick(event, encodedValue) {
-      const [actionType, actionId, actionSubType] = encodedValue.split(
-        this.delimiter ?? "|"
-      );
+      const delimiter = this.delimiter ?? "|";
+      const [actionType, actionId, actionSubType] = encodedValue.split(delimiter);
+
+      // Group attack: every selected monster makes the same attack and the
+      // whole thing lands as one chat card. The payload is an item NAME, not
+      // an id, since no two monsters share an item id; a name containing the
+      // delimiter is rejoined rather than truncated.
+      if (actionType === "group") {
+        return this.#handleGroupAttack(encodedValue.split(delimiter).slice(1).join(delimiter));
+      }
 
       // Heroic actions/reactions resolve through the system, which picks the
       // actor from the current speaker — dispatch once regardless of actor.
@@ -44,6 +51,26 @@ Hooks.once("tokenActionHudCoreApiReady", async (coreModule) => {
       }
 
       await this.#handle(this.actor, this.token, actionType, actionId, event);
+    }
+
+    /**
+     * Hand a group attack to nimble-qol, which owns the rolling and the card.
+     *
+     * Falling back to one activation per token would defeat the point: the
+     * seven cards this replaces are exactly what the gesture exists to avoid.
+     * So without nimble-qol it says so and does nothing, which is honest.
+     */
+    async #handleGroupAttack(actionName) {
+      const api = game.modules.get("nimble-qol")?.api?.groupAttack;
+      if (typeof api?.attack !== "function") {
+        ui.notifications?.warn(
+          coreModule.api.Utils.i18n("tokenActionHud.nimble.groupAttackMissing")
+        );
+        return;
+      }
+
+      const tokens = coreModule.api.Utils.getControlledTokens?.() ?? [];
+      return api.attack(tokens, actionName);
     }
 
     /**

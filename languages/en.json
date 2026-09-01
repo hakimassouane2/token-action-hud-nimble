@@ -11,6 +11,8 @@
       "weapons": "Weapons",
       "features": "Features",
       "monsterFeatures": "Monster Features",
+      "groupAttackHint": "Makes every selected monster attack at once, as a single chat card.",
+      "groupAttackMissing": "Group attacks require the Nimble QOL module.",
       "monsterActions": "Actions",
       "monsterPassive": "Passive",
       "monsterLegendary": "Legendary Features",
